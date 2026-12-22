@@ -327,3 +327,9 @@ One callback per peer, `on_event(event)`, with a `WebRtcEvent`:
 - Native: every peer has its own threads inside libdatachannel; your callback still runs on the game's thread.
 - HTML5: the browser does the work. `webrtc_set_log_level`, `port_range_*` and `max_message_size` do nothing there.
 - WebRTC data is always encrypted (DTLS). Signalling is not part of WebRTC: protect your own server.
+- Android: `http_request` refuses plain `http://` ("Cleartext HTTP traffic not permitted"). Run the signalling server
+  with HTTPS, or, only for tests at home, put `android:usesCleartextTraffic="true"` in Game Options > Android > Inject
+  to application tag.
+- iOS: the first time the game reaches another device on the same Wi-Fi (a server at home, a player in the same house),
+  iOS asks the player "find and connect to devices on your local network". Until they allow it, those connections fail.
+  Players across the internet do not trigger the question.

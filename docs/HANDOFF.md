@@ -91,3 +91,15 @@ Never run `gm-cli resourcetool` on the project. Igor builds a copy, never this f
   go into the extension's own target.
 - In a browser, `RTCPeerConnection.getStats` is asynchronous: `webrtc_peer_get_stats` gives the numbers of up to a second ago.
 - A browser game's buffers: the extension's writes don't move the used size (`webrtc_message_to_buffer` sets it).
+
+## Real phones (2026-12-22)
+
+- Phones have no command line: a pair-test APK gets its settings built in (`wr_apk.ps1 -Settings "pair=1&signal=...&room=...&tag=..."`,
+  which fills the `DEMO_SETTINGS` macro in a copy). On iOS, `devicectl ... process launch --environment-variables` sets
+  the same `GMWEBRTC_*` variables the computers use.
+- Android refuses `http://` to the signalling server: `-Settings` with an http address also adds
+  `android:usesCleartextTraffic="true"` to the copy's Android options.
+- iOS asks about the local network once per install. Keep the app installed between runs, and give every run its own tag:
+  the log name carries the tag, and a log left from the last run would otherwise be read as this run's result.
+- The iOS library failed to build after the path-trimming flags: CMake drops a repeated `-include`, leaving a bare header
+  as a second input ("cannot specify -o when generating multiple output files"). The flags are now written `SHELL:-include ...`.

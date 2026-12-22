@@ -5,6 +5,7 @@
 #macro DEMO_H 720
 #macro DEMO_AUTOTEST false // the Android and iOS scripts turn it on: there are no environment variables
 #macro Autotest:DEMO_AUTOTEST true // the configuration Autotest does too
+#macro DEMO_SETTINGS "" // test builds for phones (no command line there) put "pair=1&signal=...&room=..." here
 #macro DEMO_BACK #12161f
 #macro DEMO_PANEL #1b2230
 #macro DEMO_LINE #2d3850
@@ -75,6 +76,14 @@ function demo_setting(_name, _default = "")
     {
         var _e = environment_get_variable("GMWEBRTC_" + string_upper(_name));
         if (_e != "") return _e;
+    }
+    var _all = "&" + DEMO_SETTINGS;
+    var _at2 = string_pos("&" + _name + "=", _all);
+    if (_at2 > 0)
+    {
+        var _v2 = string_delete(_all, 1, _at2 + string_length(_name) + 1);
+        var _end2 = string_pos("&", _v2);
+        return _end2 > 0 ? string_copy(_v2, 1, _end2 - 1) : _v2;
     }
     return _default;
 }

@@ -1,8 +1,9 @@
-param([string]$Out = "D:\gmwebrtc_build\android", [switch]$Autotest, [string]$Android = "D:\Android",
+param([string]$Out = "D:\gmwebrtc_build\android", [switch]$Autotest, [string]$Settings = "", [string]$Android = "D:\Android",
     [string]$Runtime = "C:\ProgramData\GameMakerStudio2\Cache\runtimes\runtime-2024.14.4.268")
 # Builds the GMWebRTC demo APK from a COPY of the project (never the repo folder).
 #   powershell -ExecutionPolicy Bypass -File tools\windows\wr_apk.ps1
-# -Autotest: it tests itself and writes to logcat.
+# -Autotest: it tests itself and writes to logcat. -Settings "pair=1&signal=http://<server>:8787&room=<r>&tag=<t>": the pair
+# test instead (phones have no command line).
 # Output: <Out>\gmwebrtc-demo-debugkey-<yyyyMMdd-HHmm>-<commit>.apk, a release build signed with Android's
 # debug key (install it with: adb install -r <apk>).
 # Toolchain (same as PO_1's tools/build_android.ps1): the folder -Android with jdk17, sdk and gm_user, a
@@ -37,6 +38,16 @@ if ($Autotest) {
     $kind = 'autotest'
     $s = "$src\scripts\scr_wr_demo\scr_wr_demo.gml"
     [IO.File]::WriteAllText($s, [IO.File]::ReadAllText($s).Replace('DEMO_AUTOTEST false', 'DEMO_AUTOTEST true'))
+}
+if ($Settings) {
+    $kind = 'pair'
+    $s = "$src\scripts\scr_wr_demo\scr_wr_demo.gml"
+    [IO.File]::WriteAllText($s, [IO.File]::ReadAllText($s).Replace('DEMO_SETTINGS ""', "DEMO_SETTINGS `"$Settings`""))
+    # Android refuses plain http:// by default ("Cleartext HTTP traffic not permitted"): the example server on a home
+    # network has no https, so this test build allows it (Game Options > Android > Inject to application tag)
+    if ($Settings -match 'signal=http:') {
+        [IO.File]::WriteAllText($opt, [IO.File]::ReadAllText($opt).Replace('"option_android_application_tag_inject":""', '"option_android_application_tag_inject":"android:usesCleartextTraffic=\"true\""'))
+    }
 }
 $pkg = "com.kaguva.gmwebrtc"
 

@@ -70,7 +70,7 @@ Each side sends:
 - one 64 KB message;
 - its dot 20 times a second.
 
-Results of 2026-12-21:
+Results of 2026-12-21 (computers, emulator, simulator) and 2026-12-22 (real phones):
 
 | Platform | Self-test | Built with |
 |---|---|---|
@@ -80,19 +80,23 @@ Results of 2026-12-21:
 | HTML5 (Edge, headless) | 100/100 | browser WebRTC |
 | Android emulator (x86_64, Android 15) | 100/100 | NDK; also arm64-v8a and armeabi-v7a (not run) |
 | iOS simulator (iPhone 17, iOS 27.2) | 100/100 | Xcode, iOS 15+ |
+| **Real iPhone 13** | 100/100 | same iOS library |
+| **Real Pixel 9** (Android 17, arm64) | 100/100 | same Android library |
 
 | Pair test | Same machine | Two machines |
 |---|---|---|
 | browser and browser | PASS (two Edge pages) | not tried |
 | native and browser | not tried | PASS (macOS and Edge on Windows, over the LAN) |
 | native and native | PASS (two macOS copies; two Windows copies) | PASS (Windows and macOS, over the LAN, rtt 22-24 ms) |
+| phone and phone | not tried | PASS (real iPhone 13 and real Pixel 9 on home Wi-Fi, rtt 20-23 ms) |
+| phone and computer | not tried | PASS (iPhone 13 and Windows, rtt 15-16 ms; Pixel 9 and Windows, rtt 41-49 ms) |
 
 The "route" in a pair log is how the two found each other: `host` (a local address), `srflx` (through STUN), `prflx`
 (learned from the other side's packets) or `relay` (TURN).
 
 ### Not tried
 
-- **No real phone** was used, Android or iPhone. Only the Android emulator and the iOS simulator.
+- **Phones on mobile data** were not tried: the phones were only tested on home Wi-Fi.
 - **No TURN server** was used: all tests ran on one machine or one home network, where STUN was not needed either.
   Players behind strict NATs or company firewalls need TURN; that path is libdatachannel's and the browser's own code,
   not tested here.
@@ -108,6 +112,11 @@ The "route" in a pair log is how the two found each other: `host` (a local addre
 - **Signalling is yours.** The example server keeps no accounts, checks nobody and has no TLS: run it for tests, or read
   it as a model for your own.
 - **Browser pages need HTTPS** (or `localhost`) for WebRTC in most browsers once they are on the internet.
+- **Android blocks plain `http://`.** GameMaker's `http_request` on Android refuses a signalling server without HTTPS
+  ("Cleartext HTTP traffic not permitted"). Use HTTPS, or for a test on your own network add
+  `android:usesCleartextTraffic="true"` in Game Options > Android > Inject to application tag.
+- **iPhones ask about the local network.** iOS asks the player once before the game may reach devices on the same Wi-Fi
+  (a signalling server or another player at home). Add `NSLocalNetworkUsageDescription` to say why.
 - **STUN is free and public, TURN is not.** Public STUN servers (such as Google's) find the address; for the players they
   can't connect, run a TURN server (for example coturn) or rent one.
 - **Messages are encrypted** (DTLS), as WebRTC demands. The other player can still send anything: check what you receive.

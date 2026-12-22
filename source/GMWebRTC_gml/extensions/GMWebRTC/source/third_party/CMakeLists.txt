@@ -36,7 +36,7 @@ endif()
 # iOS: one program holds every extension of a game, so our copies of the C libraries get their own names
 # (config/gmwebrtc_names.h, made by tools/mac/make_names.sh). GMWebRTC's own files call them, so they get it too
 if(GMW_IS_IOS AND EXISTS "${GMW_NAMES}")
-  target_compile_options(${EXT_MAIN_TARGET} PRIVATE -include "${GMW_NAMES}")
+  target_compile_options(${EXT_MAIN_TARGET} PRIVATE "SHELL:-include ${GMW_NAMES}")
 endif()
 
 # No build machine's folders in the built files (__FILE__, lambda names, debug info): the extension's source folder
@@ -82,7 +82,7 @@ function(gmw_third_party_flags lib)
   endif()
   gmw_no_paths(${lib})
   if(GMW_IS_IOS AND EXISTS "${GMW_NAMES}")
-    target_compile_options(${lib} PRIVATE -include "${GMW_NAMES}")
+    target_compile_options(${lib} PRIVATE "SHELL:-include ${GMW_NAMES}")
   endif()
   target_sources(${EXT_MAIN_TARGET} PRIVATE $<TARGET_OBJECTS:${lib}>)
 endfunction()
@@ -139,7 +139,7 @@ target_include_directories(tp_datachannel PRIVATE
   "${GMW_TP}/libjuice/include" "${GMW_TP}/usrsctp/usrsctplib" "${GMW_TP}/plog/include" "${GMW_TP}/mbedtls/include" "${GMW_TP}/config")
 target_include_directories(tp_datachannel AFTER PRIVATE "${GMW_TP}") # for the wrappers
 if(NOT MSVC)
-  target_compile_options(tp_datachannel PRIVATE -include "${GMW_TP}/config/gmwebrtc_plog.h")
+  target_compile_options(tp_datachannel PRIVATE "SHELL:-include ${GMW_TP}/config/gmwebrtc_plog.h")  # SHELL: CMake drops a repeated -include otherwise
 endif()
 target_compile_definitions(tp_datachannel PRIVATE
   RTC_STATIC RTC_EXPORTS RTC_ENABLE_MEDIA=0 RTC_ENABLE_WEBSOCKET=0 USE_GNUTLS=0 USE_MBEDTLS=1 USE_NICE=0 RTC_SYSTEM_JUICE=0
