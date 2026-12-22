@@ -1,0 +1,26 @@
+Unmodified files of the official sources; tests, examples, programs and build files are not here.
+Downloaded 2026-12-21 from GitHub (sha256 of the downloaded archive).
+
+libdatachannel/  libdatachannel 0.25.0 (include/, src/, LICENSE), https://github.com/paullouisageneau/libdatachannel/tree/v0.25.0
+                 codeload tar.gz sha256 319a49bce81255bbac4ee28d1e3a8e12b1466030705319de4a4ed566541dc34a
+                 MPL-2.0 (libdatachannel/LICENSE)
+libjuice/        libjuice at 9924b454794e00237192c799b7d07d9c7b00af2e (the submodule of libdatachannel 0.25.0),
+                 https://github.com/paullouisageneau/libjuice (include/, src/, LICENSE)
+                 sha256 fae77ffe265e7d0634d70b19fe4d1b19de7268a2f89b48691a49768095f00338
+                 MPL-2.0 (libjuice/LICENSE)
+usrsctp/         usrsctp at 6a768c4618ca2442cfda21064075f84ff94c1863 (the submodule of libdatachannel 0.25.0),
+                 https://github.com/paullouisageneau/usrsctp (usrsctplib/, LICENSE.md; build files removed)
+                 sha256 ffa7076ee8b93d10a7048af9a45be38bf45f3b05cecfa4334c087120898be1ed
+                 BSD-3-Clause (usrsctp/LICENSE.md)
+plog/            plog at 94899e0b926ac1b0f4750bfbd495167b4a6ae9ef (the submodule of libdatachannel 0.25.0),
+                 https://github.com/SergiusTheBest/plog (include/, LICENSE)
+                 sha256 92a08bce559b5f28aa88d3fd9071567414b9f43a83fe2a05a6dd14f1da536072
+                 MIT (plog/LICENSE)
+mbedtls/         Mbed TLS 3.6.8 (include/, library/, LICENSE), https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8
+                 mbedtls-3.6.8.tar.bz2 sha256 bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b (matches the
+                 release's mbedtls-3.6.8-sha256sum.txt)
+                 Apache-2.0 OR GPL-2.0-or-later: GMWebRTC uses it under the Apache License 2.0 (mbedtls/LICENSE).
+
+Not used: libdatachannel's libsrtp (media only) and nlohmann/json (examples only).
+
+config/          GMWebRTC's own: Mbed TLS settings (gmwebrtc_mbedtls_config.h, threading_alt.h) and gmwebrtc_names.h.

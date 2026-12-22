@@ -1,0 +1,9 @@
+{
+ "timeout": 200000,
+ "steps": [
+  {"until": "Entering main loop", "timeout": 120000},
+  {"until": "GWR: shot pair ", "timeout": 150000}, {"wait": 300}, {"shot": "pair"},
+  {"until": "RESULT=", "timeout": 10000},
+  {"wait": 5000}
+ ]
+}

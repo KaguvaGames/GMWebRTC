@@ -1,0 +1,335 @@
+[gml_api]
+module GMWebRTC;
+// GMWebRTC: peer-to-peer WebRTC data channels for GameMaker. Native games (Windows, macOS, Linux, Android, iOS) use
+// libdatachannel; HTML5 games use the browser's RTCPeerConnection. Both speak standard WebRTC, so a native player and a
+// browser player connect directly to each other.
+//
+// How a connection is made (the same on every platform):
+//  1. Both sides create a peer (webrtc_peer_create) with the same STUN / TURN servers.
+//  2. The side that calls creates its data channels (webrtc_channel_create), then webrtc_create_offer.
+//  3. Signalling is your game's job: send what the LocalDescription and LocalCandidate events give you to the other
+//     player through your own server (HTTP, WebSocket, a lobby service...), and hand what arrives from the other player
+//     to webrtc_set_remote_description and webrtc_add_remote_candidate. The answer is made by itself.
+//  4. The peer reaches Connected and the channels open (ChannelOpen); then send with webrtc_send / webrtc_send_text.
+//
+// Events reach GML through the callback you give webrtc_peer_create: they are queued and called on the next frame, on
+// the game's thread, in the order they happened. Handles of peers, channels and messages are integers > 0. Functions that
+// create something return the handle or a negative WebRtcError; functions that change something return a WebRtcError
+// (Ok = 0); webrtc_last_error() says why in words.
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+enum WebRtcError : int32
+{
+    Ok = 0,
+    InvalidArgument = -1,   // a value out of range, a bad SDP or candidate
+    InvalidHandle = -2,     // no such peer / channel / message (or it was closed)
+    WrongState = -3,        // e.g. an answer without an offer, a channel created after the peer closed
+    NotOpen = -4,           // the channel is not open (yet)
+    TooLarge = -5,          // larger than the channel's max message size, or than the destination buffer
+    Failed = -6,            // the WebRTC library refused it (webrtc_last_error says why)
+    Unsupported = -7,       // not on this platform
+    Limit = -8              // too many peers, channels or unread messages
+}
+
+// State of a peer connection (the standard RTCPeerConnectionState)
+[global, bind = typed_gml]
+enum WebRtcPeerState : int32
+{
+    New = 0,
+    Connecting = 1,
+    Connected = 2,
+    Disconnected = 3,   // the route was lost: it may come back by itself, or end in Failed
+    Failed = 4,         // no route: different networks need a TURN server
+    Closed = 5          // also: not a valid handle
+}
+
+// ICE candidate gathering
+[global, bind = typed_gml]
+enum WebRtcGatheringState : int32
+{
+    New = 0,
+    InProgress = 1,
+    Complete = 2
+}
+
+// State of a data channel
+[global, bind = typed_gml]
+enum WebRtcChannelState : int32
+{
+    Connecting = 0,
+    Open = 1,
+    Closing = 2,
+    Closed = 3          // also: not a valid handle
+}
+
+// WebRtcEvent.kind
+[global, bind = typed_gml]
+enum WebRtcEventKind : int32
+{
+    LocalDescription = 1,   // sdp_type ("offer" or "answer") and sdp: send them to the other player
+    LocalCandidate = 2,     // candidate and mid: send them to the other player
+    StateChange = 3,        // state: a WebRtcPeerState. Closed is the last event of a peer
+    GatheringChange = 4,    // state: a WebRtcGatheringState. Complete: no more LocalCandidate events
+    DataChannel = 5,        // the other side created a channel: channel, label (it opens next: ChannelOpen)
+    ChannelOpen = 6,        // channel, label: you can send now
+    ChannelClose = 7,       // channel, label: closed (by either side, or with the peer). Its last event
+    ChannelError = 8,       // channel, error
+    Message = 9,            // channel; binary, size and text or message (see WebRtcEvent)
+    BufferedLow = 10,       // channel: the bytes waiting to be sent fell to webrtc_channel_set_buffered_low's mark
+    Error = 11              // error: something failed without a function to return it (an offer, an answer)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global]
+class `[[WebRtcSettings]]` prototype Object
+{
+    // STUN and TURN servers as URLs: "stun:stun.l.google.com:19302", "turn:user:password@turn.example.com:3478",
+    // "turn:user:password@host:443?transport=tcp", "turns:user:password@host:5349". Default: no server (only players
+    // on the same network can connect). Both players should use the same list
+    [field, type_hint = `string[]?`]
+    property ice_servers : gmval { get; set; }
+
+    // true: only through a TURN relay (hides the players' addresses from each other). Default false
+    [field, type_hint = `bool?`]
+    property relay_only : gmval { get; set; }
+
+    // Native only: the UDP ports to use (for a firewall rule). Default 0 / 0 = any. Browsers choose their own
+    [field, type_hint = `int32?`]
+    property port_range_begin : gmval { get; set; }
+    [field, type_hint = `int32?`]
+    property port_range_end : gmval { get; set; }
+
+    // Native only: largest message this side accepts, in bytes. Default 262144 (256 KB, what browsers accept)
+    [field, type_hint = `int32?`]
+    property max_message_size : gmval { get; set; }
+
+    // Most unread binary messages kept for webrtc_message_read (all peers together). Default 4096
+    [field, type_hint = `int32?`]
+    property max_unread_messages : gmval { get; set; }
+}
+
+[global]
+class `[[WebRtcChannelSettings]]` prototype Object
+{
+    // true (default): messages arrive in the order they were sent
+    [field, type_hint = `bool?`]
+    property ordered : gmval { get; set; }
+
+    // Unreliable channels: resend a lost message at most this many times (0 = never). Default: reliable (resend until it arrives).
+    // Set either this or max_packet_life_time, not both
+    [field, type_hint = `int32?`]
+    property max_retransmits : gmval { get; set; }
+
+    // Unreliable channels: give up on a message after this many milliseconds
+    [field, type_hint = `int32?`]
+    property max_packet_life_time : gmval { get; set; }
+
+    // A sub-protocol name, free text (both sides see it). Default ""
+    [field, type_hint = `string?`]
+    property protocol : gmval { get; set; }
+
+    // 0..1023: a channel both sides create themselves with the same id, label and settings, before the offer. No
+    // DataChannel event then, and it opens a little sooner. Default: -1 (the other side gets a DataChannel event)
+    [field, type_hint = `int32?`]
+    property negotiated_id : gmval { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------------------------------------------------
+
+// on_event(event): one callback per peer gets everything that happens to it and its channels
+[global]
+class `[[WebRtcEvent]]` prototype Object
+{
+    // A WebRtcEventKind
+    [field] property kind : int32 { get; set; }
+    [field] property peer : int32 { get; set; }
+    // The channel (channel events and Message), else 0
+    [field] property channel : int32 { get; set; }
+    // The channel's label (channel events and Message), else ""
+    [field] property label : string { get; set; }
+    // StateChange: a WebRtcPeerState. GatheringChange: a WebRtcGatheringState
+    [field] property state : int32 { get; set; }
+    // LocalDescription: "offer" or "answer", and the SDP text
+    [field] property sdp_type : string { get; set; }
+    [field] property sdp : string { get; set; }
+    // LocalCandidate: the candidate ("candidate:1 1 UDP ...") and its media id ("0"). An empty candidate never comes
+    [field] property candidate : string { get; set; }
+    [field] property mid : string { get; set; }
+    // Message: false = text (in `text`); true = binary, read it with webrtc_message_read(event.message, buffer, offset)
+    [field] property binary : bool { get; set; }
+    // Message: size in bytes
+    [field] property size : int32 { get; set; }
+    [field] property text : string { get; set; }
+    // Message: handle for webrtc_message_read (0 for text). Read it in the callback: an unread message is dropped after
+    // 10 seconds
+    [field] property message : int32 { get; set; }
+    // ChannelError, Error and Failed: what went wrong
+    [field] property error : string { get; set; }
+}
+
+[global]
+class `[[WebRtcStats]]` prototype Object
+{
+    // A WebRtcPeerState
+    [field] property state : int32 { get; set; }
+    // Bytes sent and received on this peer's connection (all channels, with WebRTC's own overhead)
+    [field] property bytes_sent : real { get; set; }
+    [field] property bytes_received : real { get; set; }
+    // Round-trip time in milliseconds, -1 when not known yet. Browsers measure it about once a second
+    [field] property rtt_ms : real { get; set; }
+    // The route in use: "host", "srflx" (through the router), "prflx" or "relay" (TURN), and both addresses
+    // ("" before it is connected; browsers may hide local addresses)
+    [field] property local_type : string { get; set; }
+    [field] property remote_type : string { get; set; }
+    [field] property local_address : string { get; set; }
+    [field] property remote_address : string { get; set; }
+    // Open channels of this peer
+    [field] property channels : int32 { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// General
+// ---------------------------------------------------------------------------------------------------------------------
+
+// "GMWebRTC 1.0.0 (libdatachannel 0.25.0)" on native platforms, "GMWebRTC 1.0.0 (browser)" in a browser
+[global, bind = typed_gml]
+function webrtc_get_version() : string;
+
+// Why the last call that failed failed ("" after a call that worked)
+[global, bind = typed_gml]
+function webrtc_last_error() : string;
+
+// true where WebRTC can run: always on native platforms; in browsers that have RTCPeerConnection
+[global, bind = typed_gml]
+function webrtc_is_supported() : bool;
+
+// Closes every peer at once, without their events, and frees everything. Called by itself at game end
+[global, bind = typed_gml]
+function webrtc_shutdown() : unit;
+
+// Native only: libdatachannel's log in the output / logcat. 0 = off (default), 1 = errors, 2 = warnings, 3 = info,
+// 4 = debug, 5 = everything. Browsers have their own (chrome://webrtc-internals)
+[global, bind = typed_gml]
+function webrtc_set_log_level(level : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Peers
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A connection to one other player. Returns the peer (> 0) or a negative WebRtcError. on_event(WebRtcEvent) gets all
+// its events; Closed is the last
+[global, bind = typed_gml]
+function webrtc_peer_create([type_hint = `WebRtcSettings?`] settings : gmval, on_event : func) : int32;
+
+// Closes the peer and its channels. Their ChannelClose and the StateChange Closed events still come; the handle is
+// invalid from now on
+[global, bind = typed_gml]
+function webrtc_peer_close(peer : int32) : int32;
+
+// Makes the offer: a LocalDescription event ("offer") follows, then LocalCandidate events. Create the channels first
+[global, bind = typed_gml]
+function webrtc_create_offer(peer : int32) : int32;
+
+// The other side's description. type: "offer" or "answer". An offer makes the answer by itself (LocalDescription "answer")
+[global, bind = typed_gml]
+function webrtc_set_remote_description(peer : int32, type : string, sdp : string) : int32;
+
+// One of the other side's candidates (its LocalCandidate event). Candidates that come before the description are kept
+// until it arrives
+[global, bind = typed_gml]
+function webrtc_add_remote_candidate(peer : int32, candidate : string, mid : string) : int32;
+
+[global, bind = typed_gml, type_hint = `WebRtcPeerState`]
+function webrtc_peer_get_state(peer : int32) : gmval;
+
+[global, bind = typed_gml, type_hint = `WebRtcGatheringState`]
+function webrtc_peer_get_gathering_state(peer : int32) : gmval;
+
+// The local description with every candidate gathered so far ("" before webrtc_create_offer / the answer). For
+// copy-and-paste signalling without trickle: wait for GatheringChange Complete, then send this one text
+[global, bind = typed_gml]
+function webrtc_peer_get_local_description(peer : int32) : string;
+
+// Statistics of the connection (undefined for a bad handle)
+[global, bind = typed_gml, type_hint = `WebRtcStats?`]
+function webrtc_peer_get_stats(peer : int32) : gmval;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Data channels
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A data channel on a peer. Returns the channel (> 0) or a negative WebRtcError. Its events come to the peer's
+// callback. The other side gets a DataChannel event (or, with negotiated_id, makes the same channel itself)
+[global, bind = typed_gml]
+function webrtc_channel_create(peer : int32, label : string, [type_hint = `WebRtcChannelSettings?`] settings : gmval) : int32;
+
+// Closes a channel (ChannelClose follows on both sides)
+[global, bind = typed_gml]
+function webrtc_channel_close(channel : int32) : int32;
+
+// Sends `size` bytes of a buffer from offset as one binary message. Returns Ok or an error (NotOpen, TooLarge...).
+// The bytes are copied before it returns
+[global, bind = typed_gml]
+function webrtc_send(channel : int32, [type_hint = buffer] data, offset : int32, size : int32) : int32;
+
+// Sends a text message (UTF-8)
+[global, bind = typed_gml]
+function webrtc_send_text(channel : int32, text : string) : int32;
+
+[global, bind = typed_gml, type_hint = `WebRtcChannelState`]
+function webrtc_channel_get_state(channel : int32) : gmval;
+
+// The peer a channel belongs to (0 for a bad handle)
+[global, bind = typed_gml]
+function webrtc_channel_get_peer(channel : int32) : int32;
+
+[global, bind = typed_gml]
+function webrtc_channel_get_label(channel : int32) : string;
+
+[global, bind = typed_gml]
+function webrtc_channel_get_protocol(channel : int32) : string;
+
+// The channel's stream id (0..65534), -1 before it is known
+[global, bind = typed_gml]
+function webrtc_channel_get_id(channel : int32) : int32;
+
+// true when messages arrive in order / every message arrives
+[global, bind = typed_gml]
+function webrtc_channel_is_ordered(channel : int32) : bool;
+
+[global, bind = typed_gml]
+function webrtc_channel_is_reliable(channel : int32) : bool;
+
+// Bytes sent but still waiting in the channel's queue (a slow route): stop sending when it grows
+[global, bind = typed_gml]
+function webrtc_channel_get_buffered_amount(channel : int32) : int32;
+
+// A BufferedLow event comes when the queue falls to this many bytes or fewer. Default 0
+[global, bind = typed_gml]
+function webrtc_channel_set_buffered_low(channel : int32, bytes : int32) : int32;
+
+// Largest message that can be sent on this channel (what both sides accept), in bytes
+[global, bind = typed_gml]
+function webrtc_channel_get_max_message_size(channel : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Messages
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Copies a binary message (WebRtcEvent.message) into a buffer at offset and frees it. Returns the bytes copied or a
+// negative WebRtcError (TooLarge: it does not fit in the buffer, which keeps the message; InvalidHandle: read or freed)
+[global, bind = typed_gml]
+function webrtc_message_read(message : int32, [type_hint = buffer] dest, offset : int32) : int32;
+
+// Frees a binary message without reading it
+[global, bind = typed_gml]
+function webrtc_message_free(message : int32) : int32;

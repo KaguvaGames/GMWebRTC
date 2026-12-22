@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMWebRTC_Tools",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMWebRTC_Tools",
+  "parent":{"name":"GMWebRTC","path":"folders/GMWebRTC.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,11 @@
+# build trees
+**/source/out/
+**/source/build/
+output/
+# binaries built by CMake into the extension folder
+source/GMWebRTC_gml/extensions/GMWebRTC/*.pdb
+source/GMWebRTC_gml/extensions/GMWebRTC/*.lib
+source/GMWebRTC_gml/extensions/GMWebRTC/*.exp
+.DS_Store
+_work/
+__pycache__/
