@@ -39,6 +39,20 @@ webrtc_create_offer(peer);
 [The guide](docs/GUIDE.md) explains every function, signalling, STUN / TURN and native-with-browser play.
 [Notes for developers](docs/HANDOFF.md) say how it is built and tested.
 
+## When to use it
+
+**A good choice for:**
+
+- Games for two to a few players who connect straight to each other, with no game server to pay for.
+- A browser player and a phone or computer player in the same match.
+- Fast messages that may get lost, such as positions, next to safe ones, such as chat.
+
+**Better with something else:**
+
+- Games where cheating matters, or with many players: a game server that decides is better, and we tried only two players.
+- Players on the same Wi-Fi with no browser among them: GameMaker's own network functions need no extra server.
+- Going live with no server at all: players need one to find each other, and some networks also need a paid relay (TURN).
+
 ## What is in the repository
 
 | | |
