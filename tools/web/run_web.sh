@@ -3,7 +3,7 @@
 #   bash tools/web/run_web.sh [work folder]                 the self-test (plan_autotest.json)
 #   PAIR=2 SIGNAL=<url> ROOM=<name> bash tools/web/run_web.sh   two browser pages, the pair test between them
 #   PAIR=1 SIGNAL=<url> ROOM=<name> bash tools/web/run_web.sh   one page in the pair test (the other side is a game)
-# BUILDONLY=1 and NOBUILD=1 do one half of it. The build uses GameNetworkingSockets/tools/html5_check/build_html5.ps1
+# BUILDONLY=1 and NOBUILD=1 do one half of it. The build uses tools/web/build_html5.ps1
 # (Igor on a copy of the project).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -12,7 +12,7 @@ WIN_WORK="$(cygpath -w "$WORK")"
 mkdir -p "$WORK"
 if [ -z "${NOBUILD:-}" ]; then
     echo "== build"
-    powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/../GameNetworkingSockets/tools/html5_check/build_html5.ps1")" \
+    powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/tools/web/build_html5.ps1")" \
         -Project "$(cygpath -w "$ROOT/source/GMWebRTC_gml/GMWebRTC.yyp")" -Out "$WIN_WORK"
     [ -f "$WORK/out/game.zip" ] || { echo "BUILD FAILED"; grep -iE "error" "$WORK/build.log" | head -20; exit 1; }
     grep -E "^Error :|Final Compile...Error" "$WORK/build.log" && { echo "GML ERRORS"; exit 1; }
@@ -20,7 +20,7 @@ if [ -z "${NOBUILD:-}" ]; then
     [ -n "${BUILDONLY:-}" ] && exit 0
 fi
 PORT=${PORT:-$((20000 + RANDOM % 20000))}
-python "$ROOT/../GameNetworkingSockets/tools/html5_check/serve.py" "$WORK/site" $PORT > "$WORK/serve.log" 2>&1 &
+python "$ROOT/tools/web/serve.py" "$WORK/site" $PORT > "$WORK/serve.log" 2>&1 &
 SERVER=$!
 sleep 1
 RUN="$WORK/run_$(date +%H%M%S)"; mkdir -p "$RUN"
