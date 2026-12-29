@@ -138,12 +138,12 @@ The "route" in a pair log is how the two found each other: `host` (a local addre
 
 ## Support
 
-GMWebRTC is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMWebRTC is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licences
 
-GMWebRTC is free, also in games that you sell. Your game's credits must say "Uses GMWebRTC by Kaguva Games". See
+GMWebRTC is free, also in games that you sell. Your game's credits must say "Uses GMWebRTC by Kaguva". See
 [LICENSE](LICENSE).
 
 The native libraries contain the work of others: [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt) has all their
